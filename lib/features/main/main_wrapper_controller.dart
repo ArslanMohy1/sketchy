@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/theme/theme_service.dart';
 import '../../routes/app_routes.dart';
 
 class MainWrapperController extends GetxController {
@@ -46,9 +47,9 @@ class MainWrapperController extends GetxController {
       middleTextStyle: Get.theme.textTheme.bodyMedium,
       textConfirm: 'Yes',
       textCancel: 'No',
-      confirmTextColor: Get.theme.primaryColor,
+      confirmTextColor: ThemeService.to.currentTheme.value.onPrimaryColor,
       cancelTextColor: Get.theme.textTheme.bodyMedium?.color,
-      buttonColor: Get.theme.cardColor,
+      buttonColor: ThemeService.to.currentTheme.value.primaryColor,
       onConfirm: () {
         exit = true;
         Get.back();

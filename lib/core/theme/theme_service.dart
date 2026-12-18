@@ -16,6 +16,12 @@ class CustomTheme {
     required this.backgroundColor,
     required this.gradientColors,
   });
+
+  /// Readable text color for content drawn on top of [primaryColor].
+  Color get onPrimaryColor =>
+      ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+          ? Colors.white
+          : Colors.black;
 }
 
 class ThemeService extends GetxService {

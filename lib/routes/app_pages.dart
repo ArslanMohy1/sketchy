@@ -14,6 +14,10 @@ import '../features/stencil/stencil_binding.dart';
 import '../features/stencil/stencil_editor_view.dart';
 import '../features/calligraphy/calligraphy_binding.dart';
 import '../features/calligraphy/calligraphy_editor_view.dart';
+import '../features/sketch/sketch_binding.dart';
+import '../features/sketch/sketch_view.dart';
+import '../features/digital_sketch/digital_sketch_binding.dart';
+import '../features/digital_sketch/digital_sketch_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -52,6 +56,16 @@ class AppPages {
       name: Routes.CALLIGRAPHY,
       page: () => const CalligraphyEditorView(),
       binding: CalligraphyBinding(),
+    ),
+    GetPage(
+      name: Routes.SKETCH,
+      page: () => const SketchView(),
+      binding: SketchBinding(),
+    ),
+    GetPage(
+      name: Routes.DIGITAL_SKETCH,
+      page: () => const DigitalSketchView(),
+      binding: DigitalSketchBinding(),
     ),
   ];
 }

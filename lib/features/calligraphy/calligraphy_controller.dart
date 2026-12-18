@@ -98,7 +98,8 @@ class CalligraphyController extends GetxController {
   Future<void> saveToGallery() async {
     if (generatedImageBytes.value == null) return;
     try {
-      await Gal.putImageBytes(generatedImageBytes.value!);
+      await Gal.putImageBytes(generatedImageBytes.value!,
+          name: 'sketchy_calligraphy_${DateTime.now().millisecondsSinceEpoch}');
       Get.snackbar('Success', 'Calligraphy saved to gallery', 
           snackPosition: SnackPosition.BOTTOM, 
           backgroundColor: Colors.green, colorText: Colors.white);

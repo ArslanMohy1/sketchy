@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/theme/theme_service.dart';
 
 class SettingsController extends GetxController {
   final RxString profileImagePath = ''.obs;
@@ -34,8 +35,8 @@ class SettingsController extends GetxController {
       titleStyle: Get.theme.textTheme.titleLarge,
       middleTextStyle: Get.theme.textTheme.bodyMedium,
       textConfirm: 'I Agree',
-      confirmTextColor: Get.theme.primaryColor,
-      buttonColor: Get.theme.cardColor,
+      confirmTextColor: ThemeService.to.currentTheme.value.onPrimaryColor,
+      buttonColor: ThemeService.to.currentTheme.value.primaryColor,
       onConfirm: () => Get.back(),
     );
   }
@@ -48,8 +49,8 @@ class SettingsController extends GetxController {
       titleStyle: Get.theme.textTheme.titleLarge,
       middleTextStyle: Get.theme.textTheme.bodyMedium,
       textConfirm: 'Got it',
-      confirmTextColor: Get.theme.primaryColor,
-      buttonColor: Get.theme.cardColor,
+      confirmTextColor: ThemeService.to.currentTheme.value.onPrimaryColor,
+      buttonColor: ThemeService.to.currentTheme.value.primaryColor,
       onConfirm: () => Get.back(),
     );
   }

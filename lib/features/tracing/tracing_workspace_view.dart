@@ -1,9 +1,10 @@
-import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'tracing_controller.dart';
-import '../../core/theme/theme_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/image_processing.dart';
 
 class TracingWorkspaceView extends GetView<TracingController> {
   const TracingWorkspaceView({super.key});
@@ -14,41 +15,35 @@ class TracingWorkspaceView extends GetView<TracingController> {
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // Base Layer: Camera Preview (Fullscreen)
+          // ── Layer 1: Camera Preview ──────────────────────────────────────
           Obx(() {
-            final theme = ThemeService.to.currentTheme.value;
             if (!controller.isCameraInitialized.value || controller.cameraController == null) {
-              return Center(child: CircularProgressIndicator(color: theme.primaryColor));
+              return const Center(child: CircularProgressIndicator(color: AppColors.primaryCyan));
             }
             return SizedBox.expand(
               child: CameraPreview(controller.cameraController!),
             );
           }),
 
-          // Middle Layer: Stencil Overlay with Advanced Gestures
+          // ── Layer 2: Tracing Image Overlay ───────────────────────────────
           Obx(() {
             if (controller.processedImageBytes.value == null) {
-              return const Center(
-                child: Text(
-                  'Pick an image to start tracing',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600, shadows: [Shadow(color: Colors.black, blurRadius: 4)]),
-                ),
-              );
+              return const SizedBox.shrink();
             }
 
             return Stack(
               children: [
                 GestureDetector(
-                  onScaleStart: (details) => controller.onScaleStart(),
+                  onScaleStart: (_) => controller.onScaleStart(),
                   onScaleUpdate: (details) => controller.onScaleUpdate(details),
                   child: Container(
-                    color: Colors.transparent, // Ensures gestures are caught across whole screen
+                    color: Colors.transparent,
                     width: double.infinity,
                     height: double.infinity,
                     child: Transform(
                       alignment: FractionalOffset.center,
                       transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.001) // Perspective
+                        ..setEntry(3, 2, 0.001)
                         // ignore: deprecated_member_use
                         ..translate(controller.position.value.dx, controller.position.value.dy)
                         // ignore: deprecated_member_use
@@ -56,34 +51,39 @@ class TracingWorkspaceView extends GetView<TracingController> {
                         ..rotateZ(controller.rotation.value)
                         ..rotateX(controller.pitch.value)
                         ..rotateY(controller.yaw.value),
-                      child: Opacity(
-                        opacity: controller.opacity.value,
-                        child: controller.isInverted.value
-                            ? ColorFiltered(
-                                colorFilter: const ColorFilter.matrix([
-                                  -1,  0,  0, 0, 255,
-                                   0, -1,  0, 0, 255,
-                                   0,  0, -1, 0, 255,
-                                   0,  0,  0, 1, 0,
-                                ]),
-                                child: Image.memory(
+                      child: Obx(() {
+                        final showImage = controller.isBlinkActive.value 
+                            ? controller.blinkVisible.value 
+                            : true;
+                            
+                        return Opacity(
+                          opacity: showImage ? controller.opacity.value : 0.0,
+                          child: controller.isInverted.value
+                              ? ColorFiltered(
+                                  colorFilter: const ColorFilter.matrix([
+                                    -1,  0,  0, 0, 255,
+                                     0, -1,  0, 0, 255,
+                                     0,  0, -1, 0, 255,
+                                     0,  0,  0, 1, 0,
+                                  ]),
+                                  child: Image.memory(
+                                    controller.processedImageBytes.value!,
+                                    fit: BoxFit.contain,
+                                  ),
+                                )
+                              : Image.memory(
                                   controller.processedImageBytes.value!,
                                   fit: BoxFit.contain,
                                 ),
-                              )
-                            : Image.memory(
-                                controller.processedImageBytes.value!,
-                                fit: BoxFit.contain,
-                              ),
-                      ),
+                        );
+                      }),
                     ),
                   ),
                 ),
-                // Grid Overlay
                 if (controller.isGridVisible.value)
                   IgnorePointer(
                     child: CustomPaint(
-                      painter: _GridPainter(ThemeService.to.currentTheme.value.primaryColor),
+                      painter: _GridPainter(AppColors.primaryCyan),
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -91,21 +91,56 @@ class TracingWorkspaceView extends GetView<TracingController> {
             );
           }),
 
-          // Loading Indicator
+          // ── Layer 3: Pick Image Prompt ───────────────────────────────────
           Obx(() {
-            final theme = ThemeService.to.currentTheme.value;
+            if (controller.processedImageBytes.value != null || controller.isProcessing.value) {
+              return const SizedBox.shrink();
+            }
+            return Center(
+              child: GestureDetector(
+                onTap: controller.pickAndProcessImage,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppColors.primaryCyan.withValues(alpha: 0.5)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_photo_alternate, color: AppColors.primaryCyan, size: 48),
+                      const SizedBox(height: 16),
+                      Text(
+                        'TAP TO PICK IMAGE',
+                        style: GoogleFonts.spaceGrotesk(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+
+          // ── Layer 4: Loading Indicator ───────────────────────────────────
+          Obx(() {
             if (controller.isProcessing.value) {
               return Container(
                 color: Colors.black54,
-                child: Center(
-                  child: CircularProgressIndicator(color: theme.primaryColor),
+                child: const Center(
+                  child: CircularProgressIndicator(color: AppColors.primaryCyan),
                 ),
               );
             }
             return const SizedBox.shrink();
           }),
 
-          // Top UI: Back Button (Fades out when locked)
+          // ── Layer 5: Top UI Controls (Back + Quick Toggles) ───────────────
           Obx(() => AnimatedOpacity(
             opacity: controller.isLocked.value ? 0.0 : 1.0,
             duration: const Duration(milliseconds: 300),
@@ -113,201 +148,396 @@ class TracingWorkspaceView extends GetView<TracingController> {
               ignoring: controller.isLocked.value,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: 0.3),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.chevron_left, color: Colors.white, size: 36),
-                      onPressed: () => Get.back(),
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Back Button
+                      _buildTopButton(Icons.chevron_left, () => Get.back(), false),
+                      
+                      // Right Toolbar (Only show if image is picked)
+                      if (controller.processedImageBytes.value != null)
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildTopButton(
+                              Icons.visibility,
+                              controller.toggleBlink,
+                              controller.isBlinkActive.value,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildTopButton(
+                              Icons.flash_on,
+                              controller.toggleFlashlight,
+                              false,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildTopButton(
+                              Icons.grid_on,
+                              controller.toggleGrid,
+                              controller.isGridVisible.value,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildTopButton(
+                              Icons.invert_colors,
+                              controller.toggleInvert,
+                              controller.isInverted.value,
+                            ),
+                          ],
+                        ),
+                    ],
                   ),
                 ),
               ),
             ),
           )),
 
-          // Bottom UI: Controls (Fades out when locked)
+          // ── Layer 6: Dynamic Tool Controls & Bottom Bar ────────────────────
           Obx(() {
-            final theme = ThemeService.to.currentTheme.value;
-            return AnimatedOpacity(
-              opacity: controller.isLocked.value ? 0.0 : 1.0,
-              duration: const Duration(milliseconds: 300),
-              child: IgnorePointer(
-                ignoring: controller.isLocked.value,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 130, left: 24, right: 24),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(32),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E1E1E).withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(32),
-                            border: Border.all(color: theme.primaryColor.withValues(alpha: 0.3)),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.opacity, color: Colors.white54, size: 20),
-                                  Expanded(
-                                    child: Slider(
-                                      value: controller.opacity.value,
-                                      min: 0.1,
-                                      max: 1.0,
-                                      activeColor: theme.primaryColor,
-                                      inactiveColor: Colors.white24,
-                                      onChanged: controller.setOpacity,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              // Pitch and Yaw Sliders
-                              Row(
-                                children: [
-                                  const Icon(Icons.threed_rotation, color: Colors.white54, size: 20),
-                                  Expanded(
-                                    child: Slider(
-                                      value: controller.pitch.value,
-                                      min: -0.5,
-                                      max: 0.5,
-                                      activeColor: theme.primaryColor.withValues(alpha: 0.8),
-                                      inactiveColor: Colors.white24,
-                                      onChanged: controller.updatePitch,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Slider(
-                                      value: controller.yaw.value,
-                                      min: -0.5,
-                                      max: 0.5,
-                                      activeColor: theme.secondaryColor.withValues(alpha: 0.8),
-                                      inactiveColor: Colors.white24,
-                                      onChanged: controller.updateYaw,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              // Dominant Colors
-                              if (controller.dominantColors.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        'Dominant Palette',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: controller.dominantColors.map<Widget>((color) => Container(
-                                          width: 24, height: 24,
-                                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                                          decoration: BoxDecoration(
-                                            color: color,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: Colors.white24),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: color.withValues(alpha: 0.5),
-                                                blurRadius: 4,
-                                              )
-                                            ]
-                                          ),
-                                        )).toList(),
-                                      ),
-                                    ],
-                                  ),
+            if (controller.processedImageBytes.value == null) {
+              return const SizedBox.shrink();
+            }
+            final isLocked = controller.isLocked.value;
+            final canUndo = controller.canUndo.value;
+
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 24 + MediaQuery.of(context).viewPadding.bottom),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Dynamic Tool Panel (Hides when locked)
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                      child: isLocked 
+                          ? const SizedBox.shrink() 
+                          : const _DynamicToolPanel(),
+                    ),
+                    
+                    const SizedBox(height: 16),
+                    
+                    // Main Bottom Row (Undo + Tools + Lock)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // Undo Button
+                        AnimatedOpacity(
+                          opacity: (isLocked || !canUndo) ? 0.0 : 1.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: isLocked || !canUndo,
+                            child: GestureDetector(
+                              onTap: controller.undo,
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.surfaceContainerHigh,
+                                  border: Border.all(color: AppColors.primaryCyan),
                                 ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  _buildIconBtn(Icons.flash_on, controller.toggleFlashlight, false, theme),
-                                  _buildIconBtn(Icons.grid_on, controller.toggleGrid, controller.isGridVisible.value, theme),
-                                  _buildIconBtn(Icons.invert_colors, controller.toggleInvert, controller.isInverted.value, theme),
-                                  _buildIconBtn(Icons.photo_library, controller.pickAndProcessImage, false, theme),
-                                ],
+                                child: const Icon(Icons.undo, color: AppColors.primaryCyan, size: 24),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                        
+                        // Tool Icons Row (Hides when locked)
+                        AnimatedOpacity(
+                          opacity: isLocked ? 0.0 : 1.0,
+                          duration: const Duration(milliseconds: 300),
+                          child: IgnorePointer(
+                            ignoring: isLocked,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(32),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _ToolIcon(icon: Icons.opacity, tool: TracingTool.opacity),
+                                  const SizedBox(width: 16),
+                                  _ToolIcon(icon: Icons.threed_rotation, tool: TracingTool.perspective),
+                                  const SizedBox(width: 16),
+                                  _ToolIcon(icon: Icons.zoom_in, tool: TracingTool.camera),
+                                  const SizedBox(width: 16),
+                                  _ToolIcon(icon: Icons.auto_fix_high, tool: TracingTool.filters),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        
+                        // Lock Button (Always visible)
+                        GestureDetector(
+                          onTap: controller.toggleLock,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isLocked ? AppColors.primaryCyan : Colors.black.withValues(alpha: 0.6),
+                              boxShadow: isLocked
+                                  ? [BoxShadow(color: AppColors.primaryCyan.withValues(alpha: 0.6), blurRadius: 16, spreadRadius: 2)]
+                                  : [],
+                              border: Border.all(
+                                color: isLocked ? Colors.transparent : AppColors.primaryCyan.withValues(alpha: 0.5),
+                                width: 2,
+                              ),
+                            ),
+                            child: Icon(
+                              isLocked ? Icons.lock : Icons.lock_open,
+                              color: isLocked ? Colors.black : AppColors.primaryCyan,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
               ),
             );
           }),
-
-          // The Lock FAB (Always visible)
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 32.0),
-              child: Obx(() {
-                final isLocked = controller.isLocked.value;
-                final theme = ThemeService.to.currentTheme.value;
-                return GestureDetector(
-                  onTap: controller.toggleLock,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: isLocked ? LinearGradient(colors: theme.gradientColors) : null,
-                      color: isLocked ? null : Colors.black.withValues(alpha: 0.6),
-                      boxShadow: isLocked
-                          ? [BoxShadow(color: theme.primaryColor.withValues(alpha: 0.6), blurRadius: 24, spreadRadius: 4)]
-                          : [const BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, 4))],
-                      border: Border.all(
-                        color: isLocked ? Colors.transparent : theme.primaryColor.withValues(alpha: 0.5),
-                        width: 2,
-                      ),
-                    ),
-                    child: Icon(
-                      isLocked ? Icons.lock : Icons.lock_open,
-                      color: isLocked ? Colors.white : theme.primaryColor,
-                      size: 32,
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildIconBtn(IconData icon, VoidCallback onTap, bool isActive, CustomTheme theme) {
+  Widget _buildTopButton(IconData icon, VoidCallback onTap, bool isActive) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        width: 44,
+        height: 44,
         decoration: BoxDecoration(
-          color: isActive ? theme.primaryColor.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.1),
+          color: isActive ? AppColors.primaryCyan.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.5),
           shape: BoxShape.circle,
-          border: Border.all(color: isActive ? theme.primaryColor : Colors.transparent),
+          border: Border.all(color: isActive ? AppColors.primaryCyan : Colors.white.withValues(alpha: 0.1)),
         ),
-        child: Icon(icon, color: isActive ? theme.primaryColor : Colors.white, size: 24),
+        child: Icon(icon, color: isActive ? AppColors.primaryCyan : Colors.white, size: 20),
       ),
     );
+  }
+}
+
+class _ToolIcon extends GetView<TracingController> {
+  final IconData icon;
+  final TracingTool tool;
+
+  const _ToolIcon({required this.icon, required this.tool});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final isActive = controller.activeTool.value == tool;
+      return GestureDetector(
+        onTap: () {
+          if (isActive) {
+            controller.activeTool.value = TracingTool.none;
+          } else {
+            controller.activeTool.value = tool;
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.primaryCyan.withValues(alpha: 0.2) : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: isActive ? AppColors.primaryCyan : Colors.white70,
+            size: 24,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _DynamicToolPanel extends GetView<TracingController> {
+  const _DynamicToolPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final tool = controller.activeTool.value;
+      if (tool == TracingTool.none) return const SizedBox.shrink();
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
+        child: _buildToolContent(tool),
+      );
+    });
+  }
+
+  Widget _buildToolContent(TracingTool tool) {
+    switch (tool) {
+      case TracingTool.opacity:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle('OPACITY'),
+            Slider(
+              value: controller.opacity.value,
+              min: 0.1,
+              max: 1.0,
+              activeColor: AppColors.primaryCyan,
+              inactiveColor: Colors.white24,
+              onChanged: controller.setOpacity,
+            ),
+          ],
+        );
+      case TracingTool.perspective:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle('PITCH'),
+            Slider(
+              value: controller.pitch.value,
+              min: -0.5,
+              max: 0.5,
+              activeColor: AppColors.primaryCyan.withValues(alpha: 0.8),
+              inactiveColor: Colors.white24,
+              onChanged: controller.updatePitch,
+            ),
+            const SizedBox(height: 8),
+            _buildSectionTitle('YAW'),
+            Slider(
+              value: controller.yaw.value,
+              min: -0.5,
+              max: 0.5,
+              activeColor: AppColors.magenta.withValues(alpha: 0.8),
+              inactiveColor: Colors.white24,
+              onChanged: controller.updateYaw,
+            ),
+          ],
+        );
+      case TracingTool.camera:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle('CAMERA ZOOM'),
+            Slider(
+              value: controller.cameraZoom.value,
+              min: controller.minCameraZoom,
+              max: controller.maxCameraZoom,
+              activeColor: AppColors.primaryCyan,
+              inactiveColor: Colors.white24,
+              onChanged: controller.setCameraZoom,
+            ),
+          ],
+        );
+      case TracingTool.filters:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle('EDGE STYLE'),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: const [
+                  _FilterChip(label: 'Original', filter: TracingFilter.original),
+                  SizedBox(width: 8),
+                  _FilterChip(label: 'Sharp', filter: TracingFilter.edgeSharp),
+                  SizedBox(width: 8),
+                  _FilterChip(label: 'Normal', filter: TracingFilter.edgeNormal),
+                  SizedBox(width: 8),
+                  _FilterChip(label: 'Thick', filter: TracingFilter.edgeThick),
+                  SizedBox(width: 8),
+                  _FilterChip(label: 'Shading', filter: TracingFilter.pencil),
+                ],
+              ),
+            ),
+            
+            // Show Simplify Lines only when edge filters are active
+            if (controller.currentFilter.value == TracingFilter.edgeSharp || 
+                controller.currentFilter.value == TracingFilter.edgeNormal || 
+                controller.currentFilter.value == TracingFilter.edgeThick) ...[
+              const SizedBox(height: 16),
+              _buildSectionTitle('SIMPLIFY LINES'),
+              Slider(
+                value: controller.edgeThreshold.value,
+                min: 0.0,
+                max: 1.0,
+                activeColor: AppColors.magenta,
+                inactiveColor: Colors.white24,
+                onChanged: controller.setEdgeThreshold,
+              ),
+            ],
+          ],
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: GoogleFonts.spaceGrotesk(
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.5,
+        color: Colors.white70,
+      ),
+    );
+  }
+}
+
+class _FilterChip extends GetView<TracingController> {
+  final String label;
+  final TracingFilter filter;
+
+  const _FilterChip({required this.label, required this.filter});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final isActive = controller.currentFilter.value == filter;
+      return GestureDetector(
+        onTap: () => controller.setFilter(filter),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.primaryCyan.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.3),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isActive ? AppColors.primaryCyan.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.1),
+            ),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+              color: isActive ? AppColors.primaryCyan : Colors.white60,
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 
@@ -319,7 +549,7 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = gridColor.withValues(alpha: 0.5)
+      ..color = gridColor.withValues(alpha: 0.3)
       ..strokeWidth = 1.0;
 
     for (int i = 1; i < 4; i++) {

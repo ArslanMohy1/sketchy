@@ -13,4 +13,12 @@ class HomeController extends GetxController {
   void navigateToCalligraphy() {
     Get.toNamed(Routes.CALLIGRAPHY);
   }
+
+  void navigateToSketch() {
+    Get.toNamed(Routes.SKETCH);
+  }
+
+  void navigateToDigitalSketch() {
+    Get.toNamed(Routes.DIGITAL_SKETCH);
+  }
 }

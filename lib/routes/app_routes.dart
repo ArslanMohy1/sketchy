@@ -7,4 +7,6 @@ abstract class Routes {
   static const TRACING = '/tracing';
   static const STENCIL = '/stencil';
   static const CALLIGRAPHY = '/calligraphy';
+  static const SKETCH = '/sketch';
+  static const DIGITAL_SKETCH = '/digital-sketch';
 }
