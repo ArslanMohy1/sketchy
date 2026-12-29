@@ -45,6 +45,13 @@ const int _ipadH = 2752;
 const double _ipadDpr = 2.0;
 const Size _ipadScreenLogical = Size(1032, 1376);
 
+const int _androidW = 1080;
+const int _androidH = 1920;
+const double _androidDpr = 3.0;
+const Size _androidScreenLogical = Size(360, 780);
+
+enum _MockupDevice { iphone, ipad, android }
+
 final GlobalKey _shotKey = GlobalKey();
 
 // ── Font Loading ──────────────────────────────────────────────────────────────
@@ -132,6 +139,221 @@ Future<void> _exportIcons() async {
   File('store/icons/play_store_icon_512.png')
     ..createSync(recursive: true)
     ..writeAsBytesSync(img.encodePng(rgb512));
+}
+
+Future<void> _writeRgbPng(ui.Image image, int w, int h, String outPath) async {
+  final rgbaData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  final rgbaBytes = Uint8List.fromList(rgbaData!.buffer.asUint8List(
+    rgbaData.offsetInBytes,
+    rgbaData.lengthInBytes,
+  ));
+  final rgbImage = img.Image.fromBytes(
+    width: w,
+    height: h,
+    bytes: rgbaBytes.buffer,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
+  ).convert(numChannels: 3);
+
+  File(outPath)
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(img.encodePng(rgbImage));
+}
+
+Future<void> _exportFeatureGraphic() async {
+  const int outW = 1024;
+  const int outH = 500;
+  final rawIcon = File('assets/images/logo.png').readAsBytesSync();
+  final codec = await ui.instantiateImageCodec(
+    rawIcon,
+    targetWidth: 512,
+    targetHeight: 512,
+  );
+  final iconImg = (await codec.getNextFrame()).image;
+
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  const w = 1024.0;
+  const h = 500.0;
+
+  // Dark studio background + cyan/magenta radial glows
+  c.drawRect(
+    const Rect.fromLTWH(0, 0, w, h),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        const Offset(w, h),
+        const [Color(0xFF000000), Color(0xFF0D1017), Color(0xFF131313)],
+        const [0.0, 0.52, 1.0],
+      ),
+  );
+  c.drawCircle(
+    const Offset(230, 250),
+    360,
+    Paint()
+      ..shader = ui.Gradient.radial(
+        const Offset(230, 250),
+        360,
+        const [Color(0x4200F2FF), Color(0x0000F2FF)],
+      ),
+  );
+  c.drawCircle(
+    const Offset(870, 390),
+    340,
+    Paint()
+      ..shader = ui.Gradient.radial(
+        const Offset(870, 390),
+        340,
+        const [Color(0x36FE00FE), Color(0x00FE00FE)],
+      ),
+  );
+  final dotPaint = Paint()..color = const Color(0x16FFFFFF);
+  for (double x = 32; x < w; x += 48) {
+    for (double y = 26; y < h; y += 48) {
+      c.drawCircle(Offset(x, y), 1.3, dotPaint);
+    }
+  }
+
+  // App icon card on left
+  const iconRect = Rect.fromLTWH(96, 110, 280, 280);
+  final iconRRect = RRect.fromRectAndRadius(iconRect, const Radius.circular(62));
+  c.drawRRect(
+    iconRRect,
+    Paint()
+      ..color = const Color(0x5000F2FF)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28),
+  );
+  c.save();
+  c.clipRRect(iconRRect);
+  c.drawImageRect(
+    iconImg,
+    Rect.fromLTWH(0, 0, iconImg.width.toDouble(), iconImg.height.toDouble()),
+    iconRect,
+    Paint()..filterQuality = FilterQuality.high,
+  );
+  c.restore();
+  c.drawRRect(
+    iconRRect,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = const Color(0x5500F2FF),
+  );
+
+  // Left-aligned typography block on right
+  ui.Paragraph leftPara(
+    String text, {
+    required String family,
+    required double size,
+    required Color color,
+    required FontWeight weight,
+    required double maxW,
+    double height = 1.15,
+    double letterSpacing = 0.0,
+    List<Shadow>? shadows,
+  }) {
+    final pb = ui.ParagraphBuilder(
+      ui.ParagraphStyle(
+        textAlign: TextAlign.left,
+        fontFamily: family,
+        fontSize: size,
+        fontWeight: weight,
+        height: height,
+      ),
+    )
+      ..pushStyle(
+        ui.TextStyle(
+          color: color,
+          letterSpacing: letterSpacing,
+          shadows: shadows,
+        ),
+      )
+      ..addText(text);
+    return pb.build()..layout(ui.ParagraphConstraints(width: maxW));
+  }
+
+  const textX = 432.0;
+  const maxTextW = 510.0;
+
+  final badge = leftPara(
+    'OFFLINE AR ART STUDIO',
+    family: 'MockupSpaceGrotesk',
+    size: 14,
+    color: AppColors.primaryCyan,
+    weight: FontWeight.w700,
+    maxW: maxTextW,
+    letterSpacing: 2.2,
+  );
+  final badgeW = badge.maxIntrinsicWidth + 32;
+  final badgeRect = RRect.fromRectAndRadius(
+    Rect.fromLTWH(textX, 108, badgeW, 34),
+    const Radius.circular(999),
+  );
+  c.drawRRect(badgeRect, Paint()..color = const Color(0x1A00F2FF));
+  c.drawRRect(
+    badgeRect,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = const Color(0x6600F2FF),
+  );
+  c.drawParagraph(badge, Offset(textX + 16, 108 + (34 - badge.height) / 2));
+
+  final title = leftPara(
+    'Sketchy',
+    family: 'MockupSpaceGrotesk',
+    size: 86,
+    color: AppColors.primaryOnDark,
+    weight: FontWeight.w700,
+    maxW: maxTextW,
+    height: 1.0,
+    letterSpacing: -2.0,
+    shadows: [const Shadow(color: Color(0x6600F2FF), blurRadius: 22)],
+  );
+  c.drawParagraph(title, const Offset(textX, 158));
+
+  final subtitle = leftPara(
+    'AR camera tracing, thermal tattoo stencils, calligraphy outlines & digital sketching.',
+    family: 'MockupInter',
+    size: 24,
+    color: AppColors.onSurfaceVariant,
+    weight: FontWeight.w500,
+    maxW: maxTextW,
+    height: 1.35,
+  );
+  c.drawParagraph(subtitle, const Offset(textX, 260));
+
+  // Feature chips row
+  double chipX = textX;
+  for (final label in ['100% OFFLINE', 'NO ADS', 'PDF EXPORT']) {
+    final p = leftPara(
+      label,
+      family: 'MockupSpaceGrotesk',
+      size: 13,
+      color: AppColors.primaryOnDark,
+      weight: FontWeight.w700,
+      maxW: 200,
+      letterSpacing: 1.1,
+    );
+    final cw = p.maxIntrinsicWidth + 28;
+    final cr = RRect.fromRectAndRadius(
+      Rect.fromLTWH(chipX, 354, cw, 34),
+      const Radius.circular(999),
+    );
+    c.drawRRect(cr, Paint()..color = const Color(0x14FFFFFF));
+    c.drawRRect(
+      cr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = const Color(0x33FFFFFF),
+    );
+    c.drawParagraph(p, Offset(chipX + 14, 354 + (34 - p.height) / 2));
+    chipX += cw + 12;
+  }
+
+  final fgImg = await rec.endRecording().toImage(outW, outH);
+  await _writeRgbPng(fgImg, outW, outH, 'store/feature_graphic.png');
 }
 
 // ── Sample Artwork Generators (fed into Sketchy's real image processors) ──────
@@ -738,7 +960,7 @@ Future<ui.Image> _captureScreen(
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: logicalSize.width > 600 ? 28 : 26,
-                    vertical: logicalSize.width > 600 ? 6 : 14,
+                    vertical: safePadding.top >= 40 ? 14 : 5,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -824,12 +1046,14 @@ Future<void> _composeAndSaveRgbPng({
   required ui.Image capturedScreen,
   required int outW,
   required int outH,
-  required bool isIpad,
+  required _MockupDevice device,
   required String badge,
   required String headline,
   required String subtitle,
   required String outPath,
 }) async {
+  final isIpad = device == _MockupDevice.ipad;
+  final isAndroid = device == _MockupDevice.android;
   final rec = ui.PictureRecorder();
   final c = Canvas(rec);
   final w = outW.toDouble();
@@ -871,7 +1095,7 @@ Future<void> _composeAndSaveRgbPng({
   );
   // Subtle studio dots grid
   final dotPaint = Paint()..color = const Color(0x16FFFFFF);
-  final spacing = isIpad ? 88.0 : 68.0;
+  final spacing = isIpad ? 88.0 : (isAndroid ? 58.0 : 68.0);
   for (double x = spacing / 2; x < w; x += spacing) {
     for (double y = spacing / 2; y < h; y += spacing) {
       c.drawCircle(Offset(x, y), 1.6, dotPaint);
@@ -879,21 +1103,21 @@ Future<void> _composeAndSaveRgbPng({
   }
 
   // 2. Top caption block (badge pill + Space Grotesk headline + Inter subtitle)
-  final topMargin = isIpad ? 82.0 : 94.0;
-  final sidePad = isIpad ? 170.0 : 76.0;
+  final topMargin = isIpad ? 82.0 : (isAndroid ? 58.0 : 94.0);
+  final sidePad = isIpad ? 170.0 : (isAndroid ? 72.0 : 76.0);
   final textMaxW = w - sidePad * 2;
 
   final badgePara = _buildParagraph(
     badge,
     family: 'MockupSpaceGrotesk',
-    size: isIpad ? 24 : 22,
+    size: isIpad ? 24 : (isAndroid ? 19 : 22),
     color: AppColors.primaryCyan,
     weight: FontWeight.w700,
     maxWidth: textMaxW,
-    letterSpacing: 3.0,
+    letterSpacing: isAndroid ? 2.4 : 3.0,
   );
-  final badgeW = badgePara.maxIntrinsicWidth + (isIpad ? 56 : 48);
-  final badgeH = isIpad ? 52.0 : 48.0;
+  final badgeW = badgePara.maxIntrinsicWidth + (isIpad ? 56 : (isAndroid ? 42 : 48));
+  final badgeH = isIpad ? 52.0 : (isAndroid ? 40.0 : 48.0);
   final badgeRect = RRect.fromRectAndRadius(
     Rect.fromLTWH((w - badgeW) / 2, topMargin, badgeW, badgeH),
     const Radius.circular(999),
@@ -911,11 +1135,11 @@ Future<void> _composeAndSaveRgbPng({
     Offset((w - textMaxW) / 2, topMargin + (badgeH - badgePara.height) / 2),
   );
 
-  final headlineY = topMargin + badgeH + (isIpad ? 30 : 32);
+  final headlineY = topMargin + badgeH + (isIpad ? 30 : (isAndroid ? 20 : 32));
   final headlinePara = _buildParagraph(
     headline,
     family: 'MockupSpaceGrotesk',
-    size: isIpad ? 92 : 84,
+    size: isIpad ? 92 : (isAndroid ? 70 : 84),
     color: AppColors.primaryOnDark,
     weight: FontWeight.w700,
     maxWidth: textMaxW,
@@ -927,25 +1151,25 @@ Future<void> _composeAndSaveRgbPng({
   );
   c.drawParagraph(headlinePara, Offset(sidePad, headlineY));
 
-  final subtitleY = headlineY + headlinePara.height + (isIpad ? 22 : 24);
+  final subtitleY = headlineY + headlinePara.height + (isIpad ? 22 : (isAndroid ? 16 : 24));
   final subtitlePara = _buildParagraph(
     subtitle,
     family: 'MockupInter',
-    size: isIpad ? 38 : 34,
+    size: isIpad ? 38 : (isAndroid ? 28 : 34),
     color: AppColors.onSurfaceVariant,
     weight: FontWeight.w500,
     maxWidth: textMaxW,
-    height: 1.32,
+    height: 1.3,
   );
   c.drawParagraph(subtitlePara, Offset(sidePad, subtitleY));
 
   // 3. Device frame & clipped live app screenshot
-  final screenW = isIpad ? 1540.0 : 860.0;
+  final screenW = isIpad ? 1540.0 : (isAndroid ? 640.0 : 860.0);
   final screenH = screenW * capturedScreen.height / capturedScreen.width;
-  final bezel = isIpad ? 30.0 : 22.0;
-  final cornerOut = isIpad ? 56.0 : 108.0;
-  final cornerIn = isIpad ? 32.0 : 88.0;
-  final frameTop = subtitleY + subtitlePara.height + (isIpad ? 48 : 54);
+  final bezel = isIpad ? 30.0 : (isAndroid ? 16.0 : 22.0);
+  final cornerOut = isIpad ? 56.0 : (isAndroid ? 60.0 : 108.0);
+  final cornerIn = isIpad ? 32.0 : (isAndroid ? 46.0 : 88.0);
+  final frameTop = subtitleY + subtitlePara.height + (isIpad ? 48 : (isAndroid ? 34 : 54));
   final screenX = (w - screenW) / 2;
   final screenY = frameTop + bezel;
 
@@ -996,8 +1220,8 @@ Future<void> _composeAndSaveRgbPng({
   );
   c.restore();
 
-  // Camera hardware detail (Dynamic Island for iPhone / top bezel lens for iPad)
-  if (!isIpad) {
+  // Camera hardware detail
+  if (device == _MockupDevice.iphone) {
     final diW = 240.0;
     final diH = 66.0;
     c.drawRRect(
@@ -1006,6 +1230,12 @@ Future<void> _composeAndSaveRgbPng({
         const Radius.circular(999),
       ),
       Paint()..color = const Color(0xFF030406),
+    );
+  } else if (device == _MockupDevice.android) {
+    c.drawCircle(
+      Offset(w / 2, screenY + 24),
+      9,
+      Paint()..color = const Color(0xFF050608),
     );
   } else {
     c.drawCircle(
@@ -1016,30 +1246,17 @@ Future<void> _composeAndSaveRgbPng({
   }
 
   final outImg = await rec.endRecording().toImage(outW, outH);
-  final rgbaData = await outImg.toByteData(format: ui.ImageByteFormat.rawRgba);
-  final rgbaBytes = Uint8List.fromList(rgbaData!.buffer.asUint8List(
-    rgbaData.offsetInBytes,
-    rgbaData.lengthInBytes,
-  ));
-  final rgbImage = img.Image.fromBytes(
-    width: outW,
-    height: outH,
-    bytes: rgbaBytes.buffer,
-    numChannels: 4,
-    order: img.ChannelOrder.rgba,
-  ).convert(numChannels: 3);
-
-  File(outPath)
-    ..createSync(recursive: true)
-    ..writeAsBytesSync(img.encodePng(rgbImage));
+  await _writeRgbPng(outImg, outW, outH, outPath);
 }
 
 // ── Test Runner ───────────────────────────────────────────────────────────────
 
 void main() {
-  testWidgets('render App Store & Play Store icons and iOS mockups', (t) async {
+  testWidgets('render App Store & Play Store icons, feature graphic, and mockups',
+      (t) async {
     await t.runAsync(_loadFonts);
     await t.runAsync(_exportIcons);
+    await t.runAsync(_exportFeatureGraphic);
 
     // Pre-generate realistic sample photos & run Sketchy's real processors.
     late Uint8List tracingProcessed;
@@ -1076,7 +1293,7 @@ void main() {
     }
 
     Future<void> renderTarget({
-      required bool isIpad,
+      required _MockupDevice device,
       required Size logicalSize,
       required double dpr,
       required EdgeInsets safePadding,
@@ -1084,6 +1301,7 @@ void main() {
       required int outH,
       required String folder,
     }) async {
+      final isIpad = device == _MockupDevice.ipad;
       // Slide 1: HOME
       await resetGet();
       Get.put(MainWrapperController());
@@ -1095,7 +1313,7 @@ void main() {
             capturedScreen: homeImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'OFFLINE AR STUDIO',
             headline: isIpad
                 ? 'Your Offline AR Art Studio'
@@ -1121,7 +1339,7 @@ void main() {
             capturedScreen: tracingImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'AR CAMERA TRACING',
             headline: isIpad
                 ? 'Trace Any Photo Onto Paper'
@@ -1144,7 +1362,7 @@ void main() {
             capturedScreen: stencilImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'THERMAL STENCIL LAB',
             headline: isIpad
                 ? 'Instant Tattoo Stencils'
@@ -1182,7 +1400,7 @@ void main() {
             capturedScreen: calligraphyImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'CALLIGRAPHY MASTER',
             headline: isIpad
                 ? 'Traceable Calligraphy Outlines'
@@ -1203,7 +1421,7 @@ void main() {
             capturedScreen: sketchImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'GRAPHITE ENGINE',
             headline: isIpad
                 ? 'Photo to Pencil Sketch'
@@ -1230,7 +1448,7 @@ void main() {
             capturedScreen: digitalImg,
             outW: outW,
             outH: outH,
-            isIpad: isIpad,
+            device: device,
             badge: 'DIGITAL CANVAS',
             headline: isIpad
                 ? 'Draw & Shade Offline'
@@ -1242,7 +1460,7 @@ void main() {
     }
 
     await renderTarget(
-      isIpad: false,
+      device: _MockupDevice.iphone,
       logicalSize: _iphoneScreenLogical,
       dpr: _iphoneDpr,
       safePadding: const EdgeInsets.only(top: 54, bottom: 34),
@@ -1252,13 +1470,23 @@ void main() {
     );
 
     await renderTarget(
-      isIpad: true,
+      device: _MockupDevice.ipad,
       logicalSize: _ipadScreenLogical,
       dpr: _ipadDpr,
       safePadding: const EdgeInsets.only(top: 24, bottom: 20),
       outW: _ipadW,
       outH: _ipadH,
       folder: 'store/screenshots/ios/ipad',
+    );
+
+    await renderTarget(
+      device: _MockupDevice.android,
+      logicalSize: _androidScreenLogical,
+      dpr: _androidDpr,
+      safePadding: const EdgeInsets.only(top: 28, bottom: 16),
+      outW: _androidW,
+      outH: _androidH,
+      folder: 'store/screenshots/android',
     );
 
     addTearDown(t.view.reset);

@@ -4,7 +4,7 @@ Use these values when creating the store listings in Google Play Console and App
 
 - **App Name:** Sketchy
 - **Subtitle (App Store, 30 chars max):** AR Tracing & Tattoo Stencils
-- **Short Description (Google Play, 80 chars max):** Trace photos with AR camera, make tattoo stencils, calligraphy & pencil sketches.
+- **Short Description (Google Play, 80 chars max):** Trace photos with AR camera, make tattoo stencils, calligraphy & pencil sketches
 - **Category:**
   - Google Play: Art & Design
   - App Store: Graphics & Design (secondary: Utilities or Education)
