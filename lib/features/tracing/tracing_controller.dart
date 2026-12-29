@@ -33,8 +33,15 @@ class _TracingSnapshot {
 }
 
 class TracingController extends GetxController {
+  TracingController({Widget? previewOverride}) {
+    if (previewOverride != null) {
+      this.previewOverride.value = previewOverride;
+    }
+  }
+
   static const int _maxHistory = 20;
 
+  final Rxn<Widget> previewOverride = Rxn<Widget>();
   CameraController? cameraController;
   RxBool isCameraInitialized = false.obs;
   RxBool isLocked = false.obs;
@@ -164,7 +171,9 @@ class TracingController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _initCamera();
+    if (previewOverride.value == null) {
+      _initCamera();
+    }
     if (Get.arguments != null && Get.arguments['imageBytes'] != null) {
       _processImageBytes(Get.arguments['imageBytes']);
     }

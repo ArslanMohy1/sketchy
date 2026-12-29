@@ -17,6 +17,9 @@ class TracingWorkspaceView extends GetView<TracingController> {
         children: [
           // ── Layer 1: Camera Preview ──────────────────────────────────────
           Obx(() {
+            if (controller.previewOverride.value != null) {
+              return SizedBox.expand(child: controller.previewOverride.value!);
+            }
             if (!controller.isCameraInitialized.value || controller.cameraController == null) {
               return const Center(child: CircularProgressIndicator(color: AppColors.primaryCyan));
             }
@@ -155,7 +158,49 @@ class TracingWorkspaceView extends GetView<TracingController> {
                     children: [
                       // Back Button
                       _buildTopButton(Icons.chevron_left, () => Get.back(), false),
-                      
+
+                      // Active timelapse recording pill
+                      if (controller.isRecording.value)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.redAccent.withValues(alpha: 0.75),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.redAccent.withValues(alpha: 0.35),
+                                blurRadius: 12,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Colors.redAccent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'TIMELAPSE REC',
+                                style: GoogleFonts.spaceGrotesk(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.4,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
                       // Right Toolbar (Only show if image is picked)
                       if (controller.processedImageBytes.value != null)
                         Column(
