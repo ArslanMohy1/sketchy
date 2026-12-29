@@ -1,0 +1,132 @@
+# Codemagic CI: builds, signs, and uploads Sketchy to Google Play and App Store Connect.
+#
+# One-time setup in Codemagic (see store/CODEMAGIC.md):
+#   1. Team settings > Code signing identities > Android keystores: upload
+#      sketchy-upload.jks with reference name `sketchy_upload`.
+#   2. App > Environment variables: group `google_play` containing
+#      GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (the Play service-account JSON,
+#      marked Secure).
+#   3. Team settings > Integrations > Developer Portal: reuse API key `FruitFeast ASC`.
+#   4. Team settings > Code signing identities:
+#      - iOS certificates: `fruitfeast_upload` (team Apple Distribution cert)
+#      - iOS provisioning profiles: `sketchy_appstore` (`pk.rextech.sketchy`)
+#   5. Replace `YOUR_APP_STORE_APPLE_ID` below once Sketchy is created in
+#      App Store Connect.
+#
+# Start a release by pushing a tag such as v1.0.0, or with "Start new build".
+workflows:
+  android-release:
+    name: Sketchy Android release
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.2
+      android_signing:
+        - sketchy_upload
+      groups:
+        - google_play
+      vars:
+        PACKAGE_NAME: "pk.rextech.sketchy"
+        GOOGLE_PLAY_TRACK: internal
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze
+        script: flutter analyze --no-fatal-infos
+      - name: Test
+        script: flutter test
+      - name: Build signed app bundle
+        script: |
+          # Version name comes from pubspec.yaml; the version code is always
+          # one above the highest already on Play, so uploads never clash.
+          LATEST=$(google-play get-latest-build-number \
+            --package-name "$PACKAGE_NAME" 2>/dev/null || echo 0)
+          if ! [[ "$LATEST" =~ ^[0-9]+$ ]]; then
+            LATEST=0
+          fi
+          BUILD_NUMBER=$((LATEST + 1))
+          echo "Building Android version code $BUILD_NUMBER"
+          flutter build appbundle --release --build-number=$BUILD_NUMBER
+    artifacts:
+      - build/**/outputs/**/*.aab
+      - build/**/outputs/**/mapping.txt
+    publishing:
+      email:
+        recipients:
+          - support@rextech.pk
+        notify:
+          success: true
+          failure: true
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: $GOOGLE_PLAY_TRACK
+        # Lands as a draft release: review it in Play Console, then roll out.
+        submit_as_draft: true
+
+  ios-release:
+    name: Sketchy iOS release
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: FruitFeast ASC
+    environment:
+      flutter: 3.47.2
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        provisioning_profiles:
+          - sketchy_appstore
+        certificates:
+          - fruitfeast_upload
+      vars:
+        APP_STORE_APPLE_ID: YOUR_APP_STORE_APPLE_ID
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze
+        script: flutter analyze --no-fatal-infos
+      - name: Test
+        script: flutter test
+      - name: Install CocoaPods dependencies
+        script: find . -name "Podfile" -execdir pod install --repo-update \;
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed ipa for App Store Connect
+        script: |
+          # Version name comes from pubspec.yaml; build number is one above the
+          # latest on App Store Connect (defaults to 1 on the very first upload).
+          LATEST=0
+          if [[ "$APP_STORE_APPLE_ID" =~ ^[0-9]+$ ]]; then
+            LATEST=$(app-store-connect get-latest-app-store-build-number \
+              "$APP_STORE_APPLE_ID" --platform=IOS --all-versions 2>/dev/null || echo 0)
+            if ! [[ "$LATEST" =~ ^[0-9]+$ ]]; then
+              LATEST=0
+            fi
+          fi
+          BUILD_NUMBER=$((LATEST + 1))
+          echo "Building iOS build number $BUILD_NUMBER"
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      email:
+        recipients:
+          - support@rextech.pk
+        notify:
+          success: true
+          failure: true
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

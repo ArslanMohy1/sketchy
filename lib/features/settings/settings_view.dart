@@ -55,7 +55,7 @@ class SettingsView extends GetView<SettingsController> {
                 ),
                 child: Center(
                   child: Text(
-                    'SKETCHY v2.4.0 — BUILD 882',
+                    'SKETCHY • ON-DEVICE STUDIO',
                     style: GoogleFonts.spaceGrotesk(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -224,7 +224,7 @@ class SettingsView extends GetView<SettingsController> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'artist@sketchy.art',
+                      'Local Creative Workspace',
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: AppColors.onSurfaceVariant,
@@ -233,32 +233,6 @@ class SettingsView extends GetView<SettingsController> {
                   ],
                 ),
               ),
-              // Pro badge
-              Obx(() {
-                final theme = ThemeService.to.currentTheme.value;
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: theme.primaryColor,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.primaryColor.withValues(alpha: 0.4),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    'Pro',
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                );
-              }),
             ],
           ),
         ),
@@ -333,7 +307,7 @@ class SettingsView extends GetView<SettingsController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Account & Legal',
+          'Legal & Privacy',
           style: GoogleFonts.spaceGrotesk(
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -356,32 +330,15 @@ class SettingsView extends GetView<SettingsController> {
                   _LegalRow(
                     icon: Icons.lock_outline_rounded,
                     title: 'Privacy Policy',
-                    subtitle: 'Manage your data and visibility',
+                    subtitle: 'Camera, photos, and on-device storage',
                     onTap: controller.showPrivacyPolicy,
-                    isFirst: true,
                   ),
                   _divider(),
                   _LegalRow(
                     icon: Icons.description_outlined,
                     title: 'Terms & Conditions',
-                    subtitle: 'Our service agreement and rules',
+                    subtitle: 'License and terms of use',
                     onTap: controller.showTermsAndConditions,
-                  ),
-                  _divider(),
-                  _LegalRow(
-                    icon: Icons.cloud_sync_outlined,
-                    title: 'Cloud Storage',
-                    subtitle: '12.4 GB of 50 GB used',
-                    onTap: () {},
-                  ),
-                  _divider(),
-                  _LegalRow(
-                    icon: Icons.logout_rounded,
-                    title: 'Sign Out',
-                    subtitle: 'Logout from this device',
-                    onTap: () {},
-                    isDanger: true,
-                    isLast: true,
                   ),
                 ],
               ),
@@ -495,18 +452,12 @@ class _LegalRow extends StatefulWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool isDanger;
-  final bool isFirst;
-  final bool isLast;
 
   const _LegalRow({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.isDanger = false,
-    this.isFirst = false,
-    this.isLast = false,
   });
 
   @override
@@ -518,10 +469,6 @@ class _LegalRowState extends State<_LegalRow> {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = widget.isDanger ? AppColors.error : AppColors.onSurface;
-    final iconColor =
-        widget.isDanger ? AppColors.error : AppColors.onSurfaceVariant;
-
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
@@ -545,14 +492,12 @@ class _LegalRowState extends State<_LegalRow> {
                 height: 40,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  color: widget.isDanger
-                      ? AppColors.error.withValues(alpha: 0.1)
-                      : Colors.white.withValues(alpha: 0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                 ),
                 child: Icon(
                   widget.icon,
                   size: 20,
-                  color: widget.isDanger ? AppColors.error : theme.primaryColor.withValues(alpha: 0.7),
+                  color: theme.primaryColor.withValues(alpha: 0.7),
                 ),
               );
             }),
@@ -567,7 +512,7 @@ class _LegalRowState extends State<_LegalRow> {
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: textColor,
+                      color: AppColors.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -575,9 +520,7 @@ class _LegalRowState extends State<_LegalRow> {
                     widget.subtitle,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: widget.isDanger
-                          ? AppColors.error.withValues(alpha: 0.6)
-                          : AppColors.onSurfaceVariant,
+                      color: AppColors.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -585,7 +528,7 @@ class _LegalRowState extends State<_LegalRow> {
             ),
             Icon(
               Icons.chevron_right_rounded,
-              color: iconColor.withValues(alpha: 0.5),
+              color: AppColors.onSurfaceVariant.withValues(alpha: 0.5),
               size: 20,
             ),
           ],
