@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -40,6 +42,8 @@ class TracingController extends GetxController {
   }
 
   static const int _maxHistory = 20;
+  static const MethodChannel _permissionsChannel =
+      MethodChannel('pk.rextech.sketchy/permissions');
 
   final Rxn<Widget> previewOverride = Rxn<Widget>();
   CameraController? cameraController;
@@ -61,58 +65,105 @@ class TracingController extends GetxController {
 
   final ImagePicker _picker = ImagePicker();
   RxBool isRecording = false.obs;
-  
+  RxBool isTogglingRecording = false.obs;
+
   RxDouble cameraZoom = 1.0.obs;
   double minCameraZoom = 1.0;
   double maxCameraZoom = 1.0;
 
+  /// Starts or stops AR tracing timelapse screen recording.
   Future<void> toggleRecording() async {
-    if (isRecording.value) {
-      await _stopRecording();
-    } else {
-      await _startRecording();
+    if (isTogglingRecording.value) return;
+    isTogglingRecording.value = true;
+    try {
+      if (isRecording.value) {
+        await _stopRecording();
+      } else {
+        await _startRecording();
+      }
+    } finally {
+      isTogglingRecording.value = false;
+    }
+  }
+
+  /// Stops active recording (if any) before closing the AR tracing screen.
+  Future<void> handleBack() async {
+    if (isRecording.value && !isTogglingRecording.value) {
+      isTogglingRecording.value = true;
+      try {
+        await _stopRecording();
+      } finally {
+        isTogglingRecording.value = false;
+      }
+    }
+    Get.back();
+  }
+
+  Future<void> _requestAndroidNotificationPermissionIfNeeded() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _permissionsChannel.invokeMethod<bool>(
+        'requestNotificationPermission',
+      );
+    } on MissingPluginException {
+      // Ignored in tests or platforms without the channel handler.
+    } catch (_) {
+      // Notification denial does not prevent MediaProjection startup.
     }
   }
 
   Future<void> _startRecording() async {
     try {
-      String fileName = "sketchy_timelapse_${DateTime.now().millisecondsSinceEpoch}";
-      
-      // Request storage access upfront (Gal handles this, but screen recorder might need it)
+      final fileName =
+          "sketchy_timelapse_${DateTime.now().millisecondsSinceEpoch}";
+
+      // Ensure Android 13+ foreground service notification can be displayed visibly.
+      await _requestAndroidNotificationPermissionIfNeeded();
+
+      // Request storage access upfront so timelapse export to Gallery succeeds.
       final hasAccess = await Gal.hasAccess(toAlbum: true);
       if (!hasAccess) {
         await Gal.requestAccess(toAlbum: true);
       }
 
-      bool started = await FlutterScreenRecording.startRecordScreen(
+      final started = await FlutterScreenRecording.startRecordScreen(
         fileName,
         titleNotification: "Sketchy Recording",
         messageNotification: "Recording your sketch...",
       );
-      
+
       if (started) {
         isRecording.value = true;
       } else {
-        Get.snackbar("Recording Error", "Could not start screen recording");
+        Get.snackbar(
+          "Recording Not Started",
+          "Screen recording permission was declined or is unavailable.",
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.black87,
+          colorText: Colors.white,
+        );
       }
     } catch (e) {
       Get.snackbar(
-        "Recording Error", 
+        "Recording Error",
         "Could not start screen recording: $e",
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.black87,
+        colorText: Colors.white,
       );
     }
   }
 
   Future<void> _stopRecording() async {
+    if (!isRecording.value) return;
     try {
-      String path = await FlutterScreenRecording.stopRecordScreen;
+      final path = await FlutterScreenRecording.stopRecordScreen;
       isRecording.value = false;
 
       if (path.isNotEmpty) {
         await Gal.putVideo(path);
         Get.snackbar(
-          "Success", 
+          "Success",
           "Timelapse saved to Gallery!",
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.black87,
@@ -122,9 +173,11 @@ class TracingController extends GetxController {
     } catch (e) {
       isRecording.value = false;
       Get.snackbar(
-        "Error", 
+        "Error",
         "Failed to save timelapse video: $e",
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.black87,
+        colorText: Colors.white,
       );
     }
   }
@@ -388,6 +441,10 @@ class TracingController extends GetxController {
   @override
   void onClose() {
     _blinkTimer?.cancel();
+    if (isRecording.value) {
+      isRecording.value = false;
+      unawaited(FlutterScreenRecording.stopRecordScreen.catchError((_) => ''));
+    }
     cameraController?.dispose();
     processedImageBytes.value = null; // Free up memory
     super.onClose();

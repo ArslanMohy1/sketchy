@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -11,9 +12,17 @@ class TracingWorkspaceView extends GetView<TracingController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
+    return Obx(
+      () => PopScope(
+        canPop: !controller.isRecording.value,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            unawaited(controller.handleBack());
+          }
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
         children: [
           // ── Layer 1: Camera Preview ──────────────────────────────────────
           Obx(() {
@@ -157,49 +166,14 @@ class TracingWorkspaceView extends GetView<TracingController> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Back Button
-                      _buildTopButton(Icons.chevron_left, () => Get.back(), false),
+                      _buildTopButton(
+                        Icons.chevron_left,
+                        controller.handleBack,
+                        false,
+                      ),
 
-                      // Active timelapse recording pill
-                      if (controller.isRecording.value)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: Colors.redAccent.withValues(alpha: 0.75),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.redAccent.withValues(alpha: 0.35),
-                                blurRadius: 12,
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'TIMELAPSE REC',
-                                style: GoogleFonts.spaceGrotesk(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.4,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      // Interactive Timelapse Screen Recording Toggle Pill
+                      _buildRecordingTogglePill(),
 
                       // Right Toolbar (Only show if image is picked)
                       if (controller.processedImageBytes.value != null)
@@ -352,6 +326,70 @@ class TracingWorkspaceView extends GetView<TracingController> {
             );
           }),
         ],
+      ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecordingTogglePill() {
+    final recording = controller.isRecording.value;
+    final busy = controller.isTogglingRecording.value;
+    return Semantics(
+      button: true,
+      label: recording ? 'Stop timelapse recording' : 'Start timelapse recording',
+      child: GestureDetector(
+        onTap: busy ? null : controller.toggleRecording,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: recording ? 0.78 : 0.62),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: recording
+                  ? Colors.redAccent.withValues(alpha: 0.85)
+                  : AppColors.primaryCyan.withValues(alpha: 0.45),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (recording ? Colors.redAccent : AppColors.primaryCyan)
+                    .withValues(alpha: recording ? 0.38 : 0.14),
+                blurRadius: 12,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (recording)
+                const Icon(
+                  Icons.stop_rounded,
+                  color: Colors.redAccent,
+                  size: 14,
+                )
+              else
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Text(
+                recording ? 'TIMELAPSE REC' : 'REC TIMELAPSE',
+                style: GoogleFonts.spaceGrotesk(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
